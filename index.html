@@ -69,6 +69,8 @@ button{min-height:40px}button.s{min-height:34px}input,select,textarea{font-size:
 :root{--dl:21}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:hsl(135 9% calc(var(--dl)*1%));--card:hsl(135 9% calc((var(--dl) + 5)*1%));--gray:hsl(135 8% calc((var(--dl) + 12)*1%))}}
 :root[data-theme="dark"]{--bg:hsl(135 9% calc(var(--dl)*1%));--card:hsl(135 9% calc((var(--dl) + 5)*1%));--gray:hsl(135 8% calc((var(--dl) + 12)*1%))}
+@media(min-width:1280px){main{max-width:1500px;width:100%;margin:0 auto}.grid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.g3{grid-template-columns:repeat(3,1fr)}.mxw{max-width:1300px;margin:0 auto}}
+@media(min-width:1700px){main{padding:32px 48px}}
 </style><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script></head><body>
 <nav id="nav"></nav><main id="main"></main>
 <div id="ov"><div class="card" id="form"></div></div>
