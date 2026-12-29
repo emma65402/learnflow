@@ -136,7 +136,7 @@ async function callGemini(payload) {
     err.status = 503;
     throw err;
   }
-  const model = safeModel(payload.model);
+  const model = GM0;
   const body = {
     contents: payload.contents || [
       { role: "user", parts: [{ text: String(payload.prompt || "") }] },

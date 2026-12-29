@@ -3,8 +3,7 @@ const AI_BASE = "http://127.0.0.1:3000";
 let AI = { ready: 0, checking: 0, msg: "需要 AI 時會連到這台電腦。" };
 const gk = () => !!AI.ready;
 try {
-  if (localStorage.getItem("learnflow_gmodel") === "gemini-2.5-flash")
-    localStorage.setItem("learnflow_gmodel", GM0);
+  localStorage.removeItem("learnflow_gmodel");
 } catch (e) { }
 try {
   sessionStorage.removeItem("learnflow_gkey");
@@ -48,14 +47,7 @@ function aiHint() {
   if (AI.checking) return "正在確認本機代理…";
   return AI.msg || "本機代理尚未就緒";
 }
-const gm = () => {
-  try {
-    const m = localStorage.getItem("learnflow_gmodel") || "";
-    return !m || m === "gemini-2.5-flash" ? GM0 : m;
-  } catch (e) {
-    return GM0;
-  }
-};
+const gm = () => GM0;
 const PLAN_SCHEMA = {
   type: "object",
   properties: {
@@ -321,30 +313,9 @@ async function weekAI() {
   render();
 }
 function aiSet() {
-  const st = AI.ready
-    ? "✅ 本機代理已就緒。金鑰留在這台電腦，網頁需要時會呼叫這裡。"
-    : "⚠️ " + (aiHint() || "本機代理尚未就緒");
-  return `<div class="card mt"><h3>Gemini AI 設定</h3><p class="meta">網頁可以放在 GitHub。需要 AI 時，這個頁面會呼叫這台電腦的 <code>http://127.0.0.1:3000</code>。請先在這台電腦執行 <code>node server.js</code>。金鑰寫在同資料夾的 <code>.env.local</code>（<code>GEMINI_API_KEY</code>）。GitHub 網址寫在 <code>ALLOWED_ORIGINS</code>，例如 <code>https://你的帳號.github.io</code>。瀏覽器不再保存金鑰。使用 AI 功能時，任務名稱、今日模式、精神狀態、習慣名稱、學習統計與你輸入的內容會經由本機代理送到 Google。若瀏覽器詢問是否允許存取本機，請選允許。</p><p class="meta">${esc(st)}</p><div class="row"><input id="gmo" value="${esc(gm())}" placeholder="模型名稱"><button class="p" data-act="saveK">儲存模型</button><button data-act="testK">測試連線</button></div><div class="meta" id="gt">${esc(GT)}</div></div>`;
-}
-function saveK() {
-  const mo = document.getElementById("gmo") && document.getElementById("gmo").value.trim();
-  try {
-    if (mo) localStorage.setItem("learnflow_gmodel", mo === "gemini-2.5-flash" ? GM0 : mo);
-  } catch (e) {
-    SAVE_ERR = "模型名稱儲存失敗：瀏覽器無法寫入資料。";
-  }
-  render();
-}
-function clearK() {
-  try {
-    sessionStorage.removeItem("learnflow_gkey");
-    localStorage.removeItem("learnflow_gkey");
-  } catch (e) { }
-  GT = "";
-  render();
+  return `<div class="card mt"><h3>Gemini AI 設定</h3><div class="row"><button data-act="testK">測試連線</button></div><div class="meta" id="gt">${esc(GT)}</div></div>`;
 }
 async function testK() {
-  saveK();
   GT = "測試中…";
   render();
   await pingAI();

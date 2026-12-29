@@ -120,7 +120,6 @@ const ACT = {
     render();
   },
   weekAI: () => weekAI(),
-  saveK: () => saveK(),
   testK: () => testK(),
   keepRemote: () => keepRemote(),
   keepLocal: () => keepLocal(),
