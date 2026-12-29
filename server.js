@@ -132,7 +132,7 @@ function extractText(d) {
 async function callGemini(payload) {
   const key = apiKey();
   if (!key) {
-    const err = new Error("這台電腦尚未設定 Gemini 金鑰");
+    const err = new Error("AI 尚未就緒");
     err.status = 503;
     throw err;
   }
@@ -203,7 +203,7 @@ const server = http.createServer(async (req, res) => {
 
   const origin = req.headers.origin;
   if (origin && !originAllowed(origin)) {
-    json(req, res, 403, { error: "這個網站來源尚未被允許呼叫本機 AI" });
+    json(req, res, 403, { error: "這個網站尚未被允許使用 AI" });
     return;
   }
 
@@ -227,7 +227,7 @@ const server = http.createServer(async (req, res) => {
     const ready = !!apiKey();
     json(req, res, 200, {
       ready,
-      error: ready ? "" : "這台電腦尚未設定 GEMINI_API_KEY",
+      error: ready ? "" : "AI 尚未就緒",
     });
     return;
   }
@@ -257,7 +257,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  json(req, res, 404, { error: "找不到這個本機 AI 路徑" });
+  json(req, res, 404, { error: "找不到這個 AI 路徑" });
 });
 
 server.listen(PORT, HOST, () => {

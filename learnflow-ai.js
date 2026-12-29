@@ -1,6 +1,6 @@
-// Gemini 經這台電腦的 Node 代理呼叫；金鑰不進瀏覽器
+// Gemini 經本機代理呼叫；金鑰不進瀏覽器
 const AI_BASE = "http://127.0.0.1:3000";
-let AI = { ready: 0, checking: 0, msg: "需要 AI 時會連到這台電腦。" };
+let AI = { ready: 0, checking: 0, msg: "教練尚未就緒" };
 const gk = () => !!AI.ready;
 try {
   localStorage.removeItem("learnflow_gmodel");
@@ -27,12 +27,10 @@ async function pingAI() {
     const r = await aiFetch("/api/gemini");
     const d = await r.json().catch(() => ({}));
     AI.ready = !!(r.ok && d.ready);
-    AI.msg = AI.ready ? "" : d.error || "本機代理尚未就緒";
+    AI.msg = AI.ready ? "" : d.error || "教練尚未就緒";
   } catch (e) {
     AI.ready = 0;
-    AI.msg = isPublicPage()
-      ? "連不到這台電腦的 AI。請先執行 node server.js，並在瀏覽器允許這個網站存取本機。"
-      : "連不到本機 Node。請在這台電腦執行 node server.js。";
+    AI.msg = "教練尚未就緒";
   }
   AI.checking = 0;
   if (typeof render === "function") render();
@@ -44,8 +42,8 @@ async function ensureAI() {
 }
 function aiHint() {
   if (AI.ready) return "";
-  if (AI.checking) return "正在確認本機代理…";
-  return AI.msg || "本機代理尚未就緒";
+  if (AI.checking) return "正在確認教練狀態…";
+  return AI.msg || "教練尚未就緒";
 }
 const gm = () => GM0;
 const PLAN_SCHEMA = {
@@ -92,7 +90,7 @@ function okPlan(p) {
 }
 async function gem(p, opt) {
   opt = opt || {};
-  if (!(await ensureAI())) throw new Error(aiHint() || "本機代理尚未就緒");
+  if (!(await ensureAI())) throw new Error(aiHint() || "教練尚未就緒");
   const ctrl = new AbortController(),
     timer = setTimeout(() => ctrl.abort(), 45000);
   try {
