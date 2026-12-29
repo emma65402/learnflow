@@ -524,7 +524,7 @@ function coach() {
     "幫我整理這週的學習成果。",
     "我最近想探索一個新領域，該從哪裡開始？",
   ];
-  return `<h2>學習教練</h2><div class="card"><p class="meta">${gk() ? "✅ 教練已就緒" : "⚠️ " + esc(typeof aiHint === "function" ? aiHint() : "教練尚未就緒")}</p><div class="row chips">${qs.map((x) => `<button data-act="ask" data-v="${esc(x)}" ${ASK ? "disabled" : ""}>${x}</button>`).join("")}<button data-act="clearCoach">清除對話</button></div>${db.coach.map((c) => `<div class="bub ${c.me ? "me" : ""}">${c.me ? esc(c.t) : md(c.t)}</div>`).join("")}<div class="row"><input id="ci" placeholder="輸入問題" value="${esc(CI)}"><button class="p" data-act="askInput" ${ASK ? "disabled" : ""}>送出</button></div></div>`;
+  return `<h2>學習教練</h2><div class="card"><p class="meta">${gk() ? "✅ 教練已就緒" : "⚠️ " + esc(typeof aiHint === "function" ? aiHint() : "教練連線失敗")}</p><div class="row chips">${qs.map((x) => `<button data-act="ask" data-v="${esc(x)}" ${ASK ? "disabled" : ""}>${x}</button>`).join("")}<button data-act="clearCoach">清除對話</button></div>${db.coach.map((c) => `<div class="bub ${c.me ? "me" : ""}">${c.me ? esc(c.t) : md(c.t)}</div>`).join("")}<div class="row"><input id="ci" placeholder="輸入問題" value="${esc(CI)}"><button class="p" data-act="askInput" ${ASK ? "disabled" : ""}>送出</button></div></div>`;
 }
 function clearCoach() {
   if (!db.coach.length) return;
@@ -671,7 +671,11 @@ const NM = Object.fromEntries(NAV),
   ];
 let OG = {};
 function banners() {
-  return (SAVE_ERR ? `<div class="card banner err">${esc(SAVE_ERR)}</div>` : "") + syncBanner();
+  return (
+    (SAVE_ERR ? `<div class="card banner err">${esc(SAVE_ERR)}</div>` : "") +
+    (typeof aiBanner === "function" ? aiBanner() : "") +
+    syncBanner()
+  );
 }
 function render() {
   rollDay();

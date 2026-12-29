@@ -40,22 +40,35 @@ function apiKey() {
   }
 }
 
+const SITE_ORIGIN = "https://emma65402.github.io";
+const SITE_PATH = "/learnflow";
+
 function allowedOrigins() {
-  return String(process.env.ALLOWED_ORIGINS || "")
+  const fromEnv = String(process.env.ALLOWED_ORIGINS || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  return fromEnv.length ? fromEnv : [SITE_ORIGIN];
 }
 
 function originAllowed(origin) {
-  if (!origin) return true;
+  if (!origin || origin === "null") return false;
+  return allowedOrigins().indexOf(origin) !== -1;
+}
+
+function refererAllowed(referer) {
+  if (!referer) return true;
   try {
-    const u = new URL(origin);
-    if (u.hostname === "127.0.0.1" || u.hostname === "localhost") return true;
+    const u = new URL(referer);
+    if (!originAllowed(u.origin)) return false;
+    return u.pathname === SITE_PATH || u.pathname.indexOf(SITE_PATH + "/") === 0;
   } catch (e) {
     return false;
   }
-  return allowedOrigins().indexOf(origin) !== -1;
+}
+
+function requestAllowed(req) {
+  return originAllowed(req.headers.origin) && refererAllowed(req.headers.referer);
 }
 
 function safeModel(name) {
@@ -77,7 +90,7 @@ function corsHeaders(req) {
   const headers = {
     "Cache-Control": "no-store",
   };
-  if (origin && originAllowed(origin)) {
+  if (originAllowed(origin) && refererAllowed(req.headers.referer)) {
     headers["Access-Control-Allow-Origin"] = origin;
     headers.Vary = "Origin";
     headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS";
@@ -201,25 +214,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const origin = req.headers.origin;
-  if (origin && !originAllowed(origin)) {
-    json(req, res, 403, { error: "這個網站尚未被允許使用 AI" });
-    return;
-  }
-
   const urlPath = String(req.url || "/").split("?")[0];
-
-  if (req.method === "OPTIONS" && (urlPath === "/" || urlPath === "/api/gemini")) {
-    res.writeHead(204, corsHeaders(req));
-    res.end();
-    return;
-  }
 
   if (urlPath === "/" && req.method === "GET") {
     json(req, res, 200, {
       service: "learnflow-ai",
       ready: !!apiKey(),
     });
+    return;
+  }
+
+  if (!requestAllowed(req)) {
+    json(req, res, 403, { error: "這個網站尚未被允許使用 AI" });
+    return;
+  }
+
+  if (req.method === "OPTIONS" && urlPath === "/api/gemini") {
+    res.writeHead(204, corsHeaders(req));
+    res.end();
     return;
   }
 
@@ -265,9 +277,6 @@ server.listen(PORT, HOST, () => {
   const origins = allowedOrigins();
   console.log("知序本機 AI 代理 http://" + HOST + ":" + PORT);
   console.log(ready);
-  console.log(
-    origins.length
-      ? "允許的網站來源：" + origins.join(", ")
-      : "尚未設定 ALLOWED_ORIGINS。GitHub 網頁要呼叫前，請把 GitHub Pages 網址寫進 .env.local",
-  );
+  console.log("允許的網站來源：" + origins.join(", "));
+  console.log("允許的頁面路徑：" + SITE_PATH);
 });

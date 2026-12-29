@@ -241,5 +241,4 @@ document.addEventListener("drop", (e) => {
 });
 rollDay();
 render();
-if (typeof pingAI === "function" && typeof isPublicPage === "function" && !isPublicPage())
-  pingAI();
+if (typeof pingAI === "function") pingAI();

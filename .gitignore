@@ -2,4 +2,7 @@
 .env.local
 gemini.key
 node_modules/
+.wrangler/
 知序-目前問題.md
+README.local.md
+

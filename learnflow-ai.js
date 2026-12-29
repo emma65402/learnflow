@@ -1,6 +1,6 @@
-// Gemini 經本機代理呼叫；金鑰不進瀏覽器
-const AI_BASE = "http://127.0.0.1:3000";
-let AI = { ready: 0, checking: 0, msg: "教練尚未就緒" };
+// Gemini 經雲端 AI 服務呼叫；金鑰不進瀏覽器
+const AI_BASE = "https://learnflow-ai.emma65402.workers.dev";
+let AI = { ready: 0, checking: 1, msg: "正在確認教練狀態…" };
 const gk = () => !!AI.ready;
 try {
   localStorage.removeItem("learnflow_gmodel");
@@ -9,16 +9,8 @@ try {
   sessionStorage.removeItem("learnflow_gkey");
   localStorage.removeItem("learnflow_gkey");
 } catch (e) { }
-function isPublicPage() {
-  return (
-    location.protocol === "https:" &&
-    location.hostname !== "127.0.0.1" &&
-    location.hostname !== "localhost"
-  );
-}
 function aiFetch(path, opt) {
   opt = opt || {};
-  opt.targetAddressSpace = "loopback";
   return fetch(AI_BASE + path, opt);
 }
 async function pingAI() {
@@ -27,10 +19,10 @@ async function pingAI() {
     const r = await aiFetch("/api/gemini");
     const d = await r.json().catch(() => ({}));
     AI.ready = !!(r.ok && d.ready);
-    AI.msg = AI.ready ? "" : d.error || "教練尚未就緒";
+    AI.msg = AI.ready ? "" : d.error || "教練連線失敗";
   } catch (e) {
     AI.ready = 0;
-    AI.msg = "教練尚未就緒";
+    AI.msg = "教練連線失敗";
   }
   AI.checking = 0;
   if (typeof render === "function") render();
@@ -43,7 +35,11 @@ async function ensureAI() {
 function aiHint() {
   if (AI.ready) return "";
   if (AI.checking) return "正在確認教練狀態…";
-  return AI.msg || "教練尚未就緒";
+  return AI.msg || "教練連線失敗";
+}
+function aiBanner() {
+  if (AI.ready || AI.checking) return "";
+  return `<div class="card banner err">${esc(aiHint())}</div>`;
 }
 const gm = () => GM0;
 const PLAN_SCHEMA = {
@@ -90,7 +86,7 @@ function okPlan(p) {
 }
 async function gem(p, opt) {
   opt = opt || {};
-  if (!(await ensureAI())) throw new Error(aiHint() || "教練尚未就緒");
+  if (!(await ensureAI())) throw new Error(aiHint() || "教練連線失敗");
   const ctrl = new AbortController(),
     timer = setTimeout(() => ctrl.abort(), 45000);
   try {
@@ -119,21 +115,35 @@ async function gem(p, opt) {
   }
 }
 function ctx() {
-  const o = srt(db.tasks.filter((x) => !x.done))
-    .slice(0, 8)
-    .map((x) => x.name + (x.due ? "（" + x.due + "）" : "") + (x.pri ? "／" + x.pri : ""))
-    .join("、");
+  const open = srt(db.tasks.filter((x) => !x.done)),
+    o = open
+      .slice(0, 8)
+      .map((x) => x.name + (x.due ? "（" + x.due + "）" : "") + (x.pri ? "／" + x.pri : ""))
+      .join("、");
   const mins = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + focusMin(addD(-i)), 0),
     dn = db.tasks.filter((x) => x.doneDate && x.doneDate >= addD(-6)).length,
     hb = db.habits
       .map((h) => h.name + (h.log || []).filter((d) => d >= addD(-6)).length + "次")
-      .join("、");
+      .join("、"),
+    goals = (db.goals || [])
+      .slice(0, 6)
+      .map((g) => g.name + "（進度 " + (g.progress === "" || g.progress == null ? "未填" : g.progress + "%") + "）")
+      .join("、"),
+    notes = (db.notes || [])
+      .slice(-5)
+      .map((n) => n.title)
+      .filter(Boolean)
+      .join("、"),
+    wrongOpen = (db.wrong || []).filter((x) => x.status !== "已掌握"),
+    wrongDue = wrongOpen.filter((x) => !x.next || x.next <= td()).length;
   return (
     "今日模式：" +
     (MODES[db.mode] || MODES.keep)[0] +
     "；精神狀態：" +
     (db.mood || "未記錄") +
-    "；未完成任務：" +
+    "；未完成任務共 " +
+    open.length +
+    " 項：" +
     (o || "無") +
     "；進行中計畫：" +
     (db.plans.map((p) => p.name).join("、") || "無") +
@@ -147,7 +157,15 @@ function ctx() {
     weekExplore() +
     " 筆，目前共有 " +
     db.explore.length +
-    " 筆"
+    " 筆；目標：" +
+    (goals || "無") +
+    "；最近筆記標題：" +
+    (notes || "無") +
+    "；錯題尚未掌握 " +
+    wrongOpen.length +
+    " 題，其中今天該複習 " +
+    wrongDue +
+    " 題"
   );
 }
 function coachTurns() {
@@ -179,17 +197,17 @@ async function ask(m) {
     try {
       pending.t = await gem("", {
         system:
-          "你是「知序」的學習教練。用繁體中文、溫和簡短（200 字內）回答，不催促使用者做更多，休息也是合理選擇。若建議調整計畫，只提出建議，由使用者決定。目前狀態：" +
+          "你是「知序」的學習教練。用繁體中文、溫和簡短（200 字內）回答，不催促使用者做更多，休息也是合理選擇。若建議調整計畫，只提出建議，由使用者決定。提到今日模式時，只能使用「維持模式」「輕量模式」「休息模式」這三個原詞，不要改寫成其他名稱。目前狀態：" +
           ctx(),
         contents: coachTurns(),
       });
       delete pending.pending;
     } catch (e) {
-      pending.t = "AI 呼叫失敗：" + e.message + "\n（改用示範回覆）" + reply(m);
+      pending.t = "AI 呼叫失敗：" + e.message;
       delete pending.pending;
     }
     ASK = 0;
-  } else db.coach.push({ t: reply(m) });
+  } else db.coach.push({ t: aiHint() || "教練連線失敗" });
   db.coach = db.coach.filter((c) => !c.pending).slice(-20);
   save();
   render();
@@ -215,7 +233,7 @@ async function planAI() {
   render();
   try {
     const t = await gem(
-      "你是學習規劃師。請用繁體中文，依目標產生計畫。要求：3 到 4 個階段，每階段 3 到 5 個任務，每個任務 10 到 40 分鐘，從容易開始的小步驟出發，不要塞滿。今天是 " +
+      "你是學習規劃師。請用繁體中文，依目標產生計畫。要求：3 到 4 個階段，每階段 3 到 5 個任務，每個任務 10 到 40 分鐘，從容易開始的小步驟出發，不要塞滿。提到今日模式時，只能使用「維持模式」「輕量模式」「休息模式」這三個原詞。今天是 " +
       td() +
       "。目標：" +
       AG.goal +
@@ -223,7 +241,8 @@ async function planAI() {
       (AG.due || "未定") +
       "；每日可用：" +
       (AG.min || "未提供") +
-      " 分鐘。",
+      " 分鐘。目前負荷與狀態：" +
+      ctx(),
       { json: 1, schema: PLAN_SCHEMA },
     );
     const p = JSON.parse(
