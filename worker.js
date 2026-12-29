@@ -1,18 +1,14 @@
 const GM0 = "gemini-3.5-flash-lite";
 const BODY_LIMIT = 200 * 1024;
-const RATE_WINDOW_MS = 60 * 1000;
-const RATE_MAX = 30;
 const SITE_ORIGIN = "https://emma65402.github.io";
 const SITE_PATH = "/learnflow";
-
-const hits = [];
 
 function originAllowed(origin) {
   return origin === SITE_ORIGIN;
 }
 
 function refererAllowed(referer) {
-  if (!referer) return true;
+  if (!referer) return false;
   try {
     const u = new URL(referer);
     if (!originAllowed(u.origin)) return false;
@@ -26,12 +22,12 @@ function requestAllowed(request) {
   return originAllowed(request.headers.get("Origin")) && refererAllowed(request.headers.get("Referer"));
 }
 
-function allowRequest() {
-  const now = Date.now();
-  while (hits.length && now - hits[0] > RATE_WINDOW_MS) hits.shift();
-  if (hits.length >= RATE_MAX) return false;
-  hits.push(now);
-  return true;
+async function allowGemini(env) {
+  if (!env || !env.GEMINI_RATE_LIMITER || typeof env.GEMINI_RATE_LIMITER.limit !== "function") {
+    return false;
+  }
+  const { success } = await env.GEMINI_RATE_LIMITER.limit({ key: "learnflow-gemini-post" });
+  return !!success;
 }
 
 function corsHeaders(request) {
@@ -95,8 +91,8 @@ async function callGemini(payload, key) {
   try {
     const r = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" +
-        encodeURIComponent(GM0) +
-        ":generateContent",
+      encodeURIComponent(GM0) +
+      ":generateContent",
       {
         method: "POST",
         headers: {
@@ -132,10 +128,7 @@ export default {
     const key = String((env && env.GEMINI_API_KEY) || "").trim();
 
     if (url.pathname === "/" && request.method === "GET") {
-      return json(request, 200, {
-        service: "learnflow-ai",
-        ready: !!key,
-      });
+      return json(request, 404, { error: "找不到這個 AI 路徑" });
     }
 
     if (!requestAllowed(request)) {
@@ -154,7 +147,7 @@ export default {
     }
 
     if (url.pathname === "/api/gemini" && request.method === "POST") {
-      if (!allowRequest()) {
+      if (!(await allowGemini(env))) {
         return json(request, 429, { error: "呼叫太頻繁，請稍後再試" });
       }
       try {
