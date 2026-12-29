@@ -68,12 +68,26 @@ function extractText(d) {
   return t;
 }
 
-async function callGemini(payload, key) {
-  if (!key) {
-    const err = new Error("AI 尚未就緒");
-    err.status = 503;
-    throw err;
-  }
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryableStatus(status) {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+
+function zhError(status, message) {
+  const m = String(message || "");
+  if (status === 503 || /high demand|UNAVAILABLE|overloaded/i.test(m))
+    return "目前使用的人比較多，請稍後再試";
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(m))
+    return "呼叫太頻繁，請稍後再試";
+  if (status === 504 || /timeout|逾時/i.test(m)) return "請求逾時，請稍後再試";
+  if (/API key not valid|API_KEY_INVALID|invalid.*key/i.test(m)) return "AI 尚未就緒";
+  return m || "代理失敗";
+}
+
+async function callGeminiOnce(payload, key) {
   const body = {
     contents: payload.contents || [
       { role: "user", parts: [{ text: String(payload.prompt || "") }] },
@@ -87,7 +101,7 @@ async function callGemini(payload, key) {
     if (payload.schema) body.generationConfig.responseJsonSchema = payload.schema;
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
+  const timer = setTimeout(() => ctrl.abort(), 25000);
   try {
     const r = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -120,6 +134,27 @@ async function callGemini(payload, key) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function callGemini(payload, key) {
+  if (!key) {
+    const err = new Error("AI 尚未就緒");
+    err.status = 503;
+    throw err;
+  }
+  let last;
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await callGeminiOnce(payload, key);
+    } catch (e) {
+      last = e;
+      if (!retryableStatus(e.status) || i === 2) break;
+      await sleep(1000 * Math.pow(2, i) + Math.floor(Math.random() * 250));
+    }
+  }
+  const err = new Error(zhError(last && last.status, last && last.message));
+  err.status = (last && last.status) || 500;
+  throw err;
 }
 
 export default {

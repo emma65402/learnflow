@@ -41,6 +41,13 @@ function aiBanner() {
   if (AI.ready || AI.checking) return "";
   return `<div class="card banner err">${esc(aiHint())}</div>`;
 }
+function aiErr(message) {
+  const m = String(message || "");
+  if (/high demand|UNAVAILABLE|overloaded/i.test(m)) return "目前使用的人比較多，請稍後再試";
+  if (/RESOURCE_EXHAUSTED|quota|rate limit|HTTP 429/i.test(m)) return "呼叫太頻繁，請稍後再試";
+  if (/timeout|逾時|HTTP 504/i.test(m)) return "請求逾時，請稍後再試";
+  return m || "代理失敗";
+}
 const gm = () => GM0;
 const PLAN_SCHEMA = {
   type: "object",
@@ -88,7 +95,7 @@ async function gem(p, opt) {
   opt = opt || {};
   if (!(await ensureAI())) throw new Error(aiHint() || "教練連線失敗");
   const ctrl = new AbortController(),
-    timer = setTimeout(() => ctrl.abort(), 45000);
+    timer = setTimeout(() => ctrl.abort(), 70000);
   try {
     const r = await aiFetch("/api/gemini", {
       method: "POST",
@@ -104,12 +111,12 @@ async function gem(p, opt) {
       signal: ctrl.signal,
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+    if (!r.ok) throw new Error(aiErr(d.error || "HTTP " + r.status));
     if (!d.text) throw new Error("沒有收到內容");
     return d.text;
   } catch (e) {
     if (e.name === "AbortError") throw new Error("請求逾時，請稍後再試");
-    throw e;
+    throw new Error(aiErr(e.message));
   } finally {
     clearTimeout(timer);
   }
