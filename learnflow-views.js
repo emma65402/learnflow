@@ -493,28 +493,6 @@ function stats() {
 function weekExplore() {
   return db.explore.filter((x) => x.created && x.created >= addD(-6)).length;
 }
-function reply(m) {
-  const n = db.tasks.filter((x) => !x.done);
-  const hi = n.filter((x) => x.pri === "高")[0];
-  if (/累|休息|輕鬆/.test(m))
-    return (
-      "今天可以切到輕量或休息模式。只保留一件最重要的事，先做五分鐘；其餘延到之後，不算失敗。" +
-      (hi ? "\n候選：「" + hi.name + "」" : "")
-    );
-  if (/今天要讀|不知道/.test(m))
-    return hi
-      ? `先從「${hi.name}」開始${hi.est !== "" && hi.est != null ? "，預估 " + hi.est + " 分" : ""}，可以先用五分鐘起步。`
-      : "目前沒有待辦。可以翻翻想讀的書，或記下一個靈感。";
-  if (/落後|重新安排/.test(m))
-    return `目前有 ${n.length} 項未完成。建議把低優先的延後，只保留高優先與近期期限。調整前我會先請你確認。`;
-  if (/整理|成果/.test(m))
-    return `這週累計專注 ${[0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + focusMin(addD(-i)), 0)} 分鐘，完成 ${db.tasks.filter((x) => x.doneDate && x.doneDate >= addD(-6)).length} 項任務。生活探索這週新增 ${weekExplore()} 筆，目前共有 ${db.explore.length} 筆紀錄。`;
-  if (/拆解/.test(m))
-    return "請到「學習計畫」新增計畫，在階段欄每行寫一個階段；每階段再拆成 15–30 分鐘的小任務。";
-  if (/探索|新領域/.test(m))
-    return "先選一個好奇的主題，到「生活探索」建立興趣研究：寫下動機、三個想問的問題，再找一份入門資料。";
-  return "我是前端示範邏輯，只能回應快速提問的主題。";
-}
 function coach() {
   const qs = [
     "我不知道今天要讀什麼。",
